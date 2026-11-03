@@ -16,11 +16,4 @@ enum TokenSide {
             case .lo: return "LO"
         }
     }
-
-    var flipped: TokenSide {
-        switch self {
-            case .hi: return .lo
-            case .lo: return .hi
-        }
-    }
 }
