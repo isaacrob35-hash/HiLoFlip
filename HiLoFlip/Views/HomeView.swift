@@ -7,65 +7,43 @@
 
 import SwiftUI
 
+enum Route: Hashable {
+    case game, settings, instructions
+}
+
 struct HomeView: View {
     @State private var game = HiLoFlipCardGame(playerNames: ["Player 1", "Player 2"])
-    @State private var path: [GameRoute] = []
 
     var body: some View {
-        NavigationStack(path: $path) {
+        NavigationStack {
             menu
-                .navigationDestination(for: GameRoute.self) { route in
+                .navigationTitle("HiLo Flip")
+                .navigationDestination(for: Route.self) { route in
                     destination(for: route)
                 }
         }
-        .environment(game)
     }
 
     private var menu: some View {
-        VStack(spacing: 18) {
-            title
-            Button { startNewGame() } label: { menuLabel("New Game") }
-            NavigationLink(value: GameRoute.settings) { menuLabel("Settings") }
-            NavigationLink(value: GameRoute.instructions) { menuLabel("Instructions") }
+        VStack(spacing: 30) {
+            Color.clear
+                .modifier(Cardify(isFaceUp: false))
+                .frame(width: 120, height: 186)
+            NavigationLink("New Game", value: Route.game)
+            NavigationLink("Settings", value: Route.settings)
+            NavigationLink("Instructions", value: Route.instructions)
         }
-        .padding(32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.felt.ignoresSafeArea())
-    }
-
-    private var title: some View {
-        VStack(spacing: 12) {
-            TokenView(side: .hi, diameter: 110)
-            Text("HiLo Flip")
-                .font(.system(size: 44, weight: .black, design: .rounded))
-                .foregroundStyle(.white)
-        }
-        .padding(.bottom, 24)
+        .font(.title2)
+        .buttonStyle(.borderedProminent)
     }
 
     @ViewBuilder
-    private func destination(for route: GameRoute) -> some View {
+    private func destination(for route: Route) -> some View {
         switch route {
-            case .game: GameView()
-            case .settings: SettingsView()
+            case .game: GameView(game: game)
+            case .settings: SettingsView(game: game)
             case .instructions: InstructionsView()
         }
-    }
-
-    private func menuLabel(_ text: String) -> some View {
-        Text(text)
-            .font(.title2.bold())
-            .foregroundStyle(Theme.felt)
-            .frame(maxWidth: .infinity)
-            .padding()
-            .background(.white)
-            .clipShape(Capsule())
-            .shadow(radius: 4)
-    }
-
-    private func startNewGame() {
-        game.resetGame()
-        path.append(.game)
     }
 }
 

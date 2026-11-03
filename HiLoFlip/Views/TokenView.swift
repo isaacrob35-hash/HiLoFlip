@@ -9,23 +9,23 @@ import SwiftUI
 
 struct TokenView: View {
     let side: TokenSide
+    var diameter: CGFloat = 150
 
     var body: some View {
         ZStack {
             Circle()
                 .fill(.black)
             Circle()
-                .inset(by: 10)
+                .inset(by: diameter * 0.067)
                 .strokeBorder(.white, lineWidth: 2)
             label
         }
-        .frame(width: 150, height: 150)
+        .frame(width: diameter, height: diameter)
     }
 
     private var label: some View {
         Text(side.label)
-            .font(.largeTitle)
-            .bold()
+            .font(.system(size: diameter * 0.23, weight: .bold))
             .foregroundStyle(.white)
     }
 }

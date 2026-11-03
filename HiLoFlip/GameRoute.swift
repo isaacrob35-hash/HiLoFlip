@@ -6,3 +6,7 @@
 //
 
 import Foundation
+
+enum GameRoute: Hashable {
+    case game, settings, instructions
+}

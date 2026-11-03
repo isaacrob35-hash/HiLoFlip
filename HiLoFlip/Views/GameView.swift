@@ -8,44 +8,160 @@
 import SwiftUI
 
 struct GameView: View {
-    var game = HiLoFlipCardGame(playerNames: ["Player 1", "Player 2"])
+    let game: HiLoFlipCardGame
+    @Environment(\.dismiss) private var dismiss
+    @Namespace private var cardNamespace
+    @State private var showingQuitConfirm = false
+    @State private var draggedCard: HiLoGame.Card?
+    @State private var dragOffset = CGSize.zero
+    @State private var discardFrame = CGRect.zero
 
     private let columns = [GridItem(.adaptive(minimum: 80))]
 
     var body: some View {
-        ZStack {
-            Color(red: 0, green: 119/255, blue: 0)
-                .ignoresSafeArea()
-            VStack {
-                hand(for: 0)
-                centerRow
-                hand(for: 1)
+        board
+            .background(Color(red: 0, green: 119 / 255, blue: 0).ignoresSafeArea())
+            .navigationBarBackButtonHidden(true)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { quitButton }
             }
+            .confirmationDialog("Quit this game?", isPresented: $showingQuitConfirm, titleVisibility: .visible) {
+                quitChoices
+            }
+            .onAppear { game.resetGame() }
+    }
+
+    private var board: some View {
+        VStack(spacing: 8) {
+            playerName(at: 0)
+            hand(for: 0)
+            Spacer(minLength: 0)
+            centerRow
+            Spacer(minLength: 0)
+            hand(for: 1)
+            playerName(at: 1)
         }
+        .padding(.horizontal)
+    }
+
+    private func playerName(at index: Int) -> some View {
+        Text(game.players[index].name)
+            .font(.headline)
+            .foregroundStyle(.white)
+            .opacity(game.isCurrentPlayer(index) ? 1 : 0.6)
     }
 
     private var centerRow: some View {
-        HStack {
-            TokenView(side: game.isTokenHi ? .hi : .lo)
-            Button("Shuffle") {
-                game.resetGame()
+        VStack(spacing: 8) {
+            HStack(spacing: 16) {
+                deckView
+                discardView
+                TokenView(side: game.isTokenHi ? .hi : .lo, diameter: 90)
             }
-            .buttonStyle(.borderedProminent)
+            Text(game.statusMessage)
+                .font(.subheadline.bold())
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
         }
-        .padding()
+    }
+
+    private var deckView: some View {
+        Color.clear
+            .modifier(Cardify(isFaceUp: false))
+            .frame(width: 80, height: 124)
+            .opacity(game.cardsInDeck > 0 ? 1 : 0.3)
+            .shadow(color: game.canDrawFromDeck ? .yellow : .clear, radius: 12)
+            .onTapGesture {
+                withAnimation {
+                    game.drawFromDeck()
+                }
+            }
+    }
+
+    private var discardView: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(.white, style: StrokeStyle(lineWidth: 2, dash: [6]))
+            if let topCard = game.topDiscard {
+                CardView(card: topCard)
+                    .matchedGeometryEffect(id: topCard.id, in: cardNamespace)
+            }
+        }
+        .frame(width: 80, height: 124)
+        .background(discardFrameReader)
+    }
+
+    private var discardFrameReader: some View {
+        GeometryReader { geometry in
+            Color.clear
+                .onAppear { discardFrame = geometry.frame(in: .global) }
+                .onChange(of: geometry.frame(in: .global)) { _, newFrame in
+                    discardFrame = newFrame
+                }
+        }
     }
 
     private func hand(for index: Int) -> some View {
-        ScrollView {
-            LazyVGrid(columns: columns) {
-                ForEach(game.hand(for: game.players[index]), id: \.value) { card in
-                    CardView(card: card)
-                }
+        LazyVGrid(columns: columns, spacing: 8) {
+            ForEach(game.hand(for: game.players[index])) { card in
+                handCard(card, playerIndex: index)
             }
         }
+        .zIndex(game.isCurrentPlayer(index) ? 1 : 0)
+    }
+
+    private func handCard(_ card: HiLoGame.Card, playerIndex: Int) -> some View {
+        let isDragging = draggedCard?.id == card.id
+        return CardView(card: card)
+            .matchedGeometryEffect(id: card.id, in: cardNamespace)
+            .scaleEffect(isDragging ? 1.15 : 1)
+            .shadow(color: .black.opacity(isDragging ? 0.5 : 0), radius: 12, y: 8)
+            .offset(isDragging ? dragOffset : .zero)
+            .zIndex(isDragging ? 1 : 0)
+            .gesture(dragGesture(for: card, playerIndex: playerIndex))
+    }
+
+    private func dragGesture(for card: HiLoGame.Card, playerIndex: Int) -> some Gesture {
+        DragGesture(coordinateSpace: .global)
+            .onChanged { value in
+                if game.isCurrentPlayer(playerIndex) {
+                    draggedCard = card
+                    dragOffset = value.translation
+                }
+            }
+            .onEnded { value in
+                if draggedCard?.id == card.id {
+                    drop(card, at: value.location)
+                }
+            }
+    }
+
+    private func drop(_ card: HiLoGame.Card, at location: CGPoint) {
+        withAnimation(.spring) {
+            if discardFrame.contains(location) {
+                game.play(card)
+            }
+            draggedCard = nil
+            dragOffset = .zero
+        }
+    }
+
+    private var quitButton: some View {
+        Button("Quit") {
+            showingQuitConfirm = true
+        }
+        .foregroundStyle(.white)
+    }
+
+    @ViewBuilder
+    private var quitChoices: some View {
+        Button("Quit Game", role: .destructive) { dismiss() }
+        Button("Keep Playing", role: .cancel) { }
     }
 }
 
 #Preview {
-    GameView()
+    NavigationStack {
+        GameView(game: HiLoFlipCardGame(playerNames: ["Player 1", "Player 2"]))
+    }
 }
