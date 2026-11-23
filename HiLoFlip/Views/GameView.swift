@@ -9,6 +9,10 @@ import SwiftUI
 
 struct GameView: View {
     let game: HiLoFlipCardGame
+    let isNewGame: Bool
+    @AppStorage("player1Name") private var player1Name = "Player 1"
+    @AppStorage("player2Name") private var player2Name = "Player 2"
+    @AppStorage("showsHints") private var showsHints = true
     @Environment(\.dismiss) private var dismiss
     @Namespace private var cardNamespace
     @State private var showingQuitConfirm = false
@@ -28,7 +32,14 @@ struct GameView: View {
             .confirmationDialog("Quit this game?", isPresented: $showingQuitConfirm, titleVisibility: .visible) {
                 quitChoices
             }
-            .onAppear { game.resetGame() }
+            .onAppear { startGame() }
+    }
+
+    private func startGame() {
+        if isNewGame {
+            game.resetGame()
+        }
+        game.playerNames = [player1Name, player2Name]
     }
 
     private var board: some View {
@@ -58,11 +69,21 @@ struct GameView: View {
                 discardView
                 TokenView(side: game.isTokenHi ? .hi : .lo, diameter: 90)
             }
+            messages
+        }
+    }
+
+    private var messages: some View {
+        VStack(spacing: 4) {
             Text(game.statusMessage)
                 .font(.subheadline.bold())
-                .foregroundStyle(.white)
-                .multilineTextAlignment(.center)
+            if showsHints, let hint = game.playHint {
+                Text(hint)
+                    .font(.subheadline)
+            }
         }
+        .foregroundStyle(.white)
+        .multilineTextAlignment(.center)
     }
 
     private var deckView: some View {
@@ -162,6 +183,6 @@ struct GameView: View {
 
 #Preview {
     NavigationStack {
-        GameView(game: HiLoFlipCardGame(playerNames: ["Player 1", "Player 2"]))
+        GameView(game: HiLoFlipCardGame(playerNames: ["Player 1", "Player 2"]), isNewGame: true)
     }
 }

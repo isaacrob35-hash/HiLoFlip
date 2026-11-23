@@ -9,13 +9,24 @@ import SwiftUI
 
 @Observable
 class HiLoFlipCardGame {
-    private var model: HiLoGame
+    private static let saveURL = URL.documentsDirectory.appending(path: "savedGame.json")
 
-    init(playerNames: [String]) {
-        model = HiLoGame(playerNames: playerNames)
+    var leaderboard: LeaderboardService = LocalLeaderboardService()
+
+    private var model: HiLoGame {
+        didSet {
+            _ = try? JSONEncoder().encode(model).write(to: Self.saveURL)
+        }
     }
 
-    // MARK: - Read-only game state
+    init(playerNames: [String]) {
+        if let data = try? Data(contentsOf: Self.saveURL),
+           let savedGame = try? JSONDecoder().decode(HiLoGame.self, from: data) {
+            model = savedGame
+        } else {
+            model = HiLoGame(playerNames: playerNames)
+        }
+    }
 
     var players: [HiLoGame.Player] {
         model.players
@@ -46,9 +57,13 @@ class HiLoFlipCardGame {
         set { model.playerNames = newValue }
     }
 
+    var topScores: [LeaderboardEntry] {
+        leaderboard.topEntries(limit: 10)
+    }
+
     var statusMessage: String {
         if let winner = model.winnerName {
-            return "\(winner) played every card and wins the round!"
+            return "\(winner) went out!\n\(scoreSummary)"
         }
         if !model.hasPlayableCard {
             return "\(currentPlayer.name) can't play. Tap the deck."
@@ -56,14 +71,25 @@ class HiLoFlipCardGame {
         if model.mustPlayAgain {
             return "\(currentPlayer.name), play a second card."
         }
-        return "\(currentPlayer.name)'s turn: \(playHint)"
+        return "\(currentPlayer.name)'s turn"
     }
 
-    private var playHint: String {
-        if model.discardPile.isEmpty {
-            return "play any card to start"
+    var playHint: String? {
+        if model.isRoundOver {
+            return nil
         }
-        return model.isTokenHi ? "play higher" : "play lower"
+        guard let top = model.discardPile.last else {
+            return "Play any card to start."
+        }
+        return model.isTokenHi ? "Play higher than \(top.value)." : "Play lower than \(top.value)."
+    }
+
+    private var scoreSummary: String {
+        var lines: [String] = []
+        for player in model.players {
+            lines.append("\(player.name): \(player.score) points")
+        }
+        return lines.joined(separator: "\n")
     }
 
     func hand(for player: HiLoGame.Player) -> [HiLoGame.Card] {
@@ -74,11 +100,12 @@ class HiLoFlipCardGame {
         index == model.currentPlayerIndex
     }
 
-    // MARK: - Intents
-
     func play(_ card: HiLoGame.Card) {
         if model.canPlay(card) {
             model.play(card)
+            if model.isRoundOver {
+                recordScores()
+            }
         }
     }
 
@@ -90,5 +117,12 @@ class HiLoFlipCardGame {
 
     func resetGame() {
         model.resetGame()
+    }
+
+    private func recordScores() {
+        for player in model.players {
+            let entry = LeaderboardEntry(playerName: player.name, score: player.score, createdAt: Date().ISO8601Format())
+            leaderboard.record(entry)
+        }
     }
 }

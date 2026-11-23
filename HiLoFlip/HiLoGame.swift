@@ -7,8 +7,9 @@
 
 import Foundation
 
-struct HiLoGame {
+struct HiLoGame: Codable {
     static let handSize = 7
+    static let goingOutBonus = 10
 
     private(set) var deck: [Card] = []
     private(set) var players: [Player] = []
@@ -23,8 +24,6 @@ struct HiLoGame {
         }
         resetGame()
     }
-
-    // MARK: - Game state
 
     var nextPlayerIndex: Int {
         (currentPlayerIndex + 1) % players.count
@@ -63,8 +62,6 @@ struct HiLoGame {
         }
     }
 
-    // MARK: - Rules
-
     func canPlay(_ card: Card) -> Bool {
         if isRoundOver || !isInCurrentHand(card) {
             return false
@@ -83,7 +80,9 @@ struct HiLoGame {
         var played = players[currentPlayerIndex].hand.remove(at: index)
         played.isFaceUp = true
         discardPile.append(played)
-        if !isRoundOver {
+        if players[currentPlayerIndex].hand.isEmpty {
+            scoreRound()
+        } else {
             finishTurn(after: played)
         }
     }
@@ -108,17 +107,11 @@ struct HiLoGame {
         currentPlayerIndex = 0
         mustPlayAgain = false
         discardPile = []
-        deck = []
-        for value in 1...100 {
-            deck.append(Card(value: value))
-        }
         for index in players.indices {
-            players[index].hand = []
+            players[index] = Player(name: players[index].name)
         }
         dealCards()
     }
-
-    // MARK: - Helpers
 
     private func isInCurrentHand(_ card: Card) -> Bool {
         players[currentPlayerIndex].hand.contains { $0.value == card.value }
@@ -138,7 +131,28 @@ struct HiLoGame {
         updateFaceUp()
     }
 
+    private mutating func scoreRound() {
+        players[currentPlayerIndex].collectedCards += discardPile
+        players[currentPlayerIndex].score = Self.goingOutBonus
+        discardPile = []
+        for index in players.indices {
+            players[index].score += points(for: players[index].collectedCards)
+        }
+    }
+
+    private func points(for cards: [Card]) -> Int {
+        var total = 0
+        for card in cards {
+            total += card.isTenPointCard ? 10 : 1
+        }
+        return total
+    }
+
     private mutating func dealCards() {
+        deck = []
+        for value in 1...100 {
+            deck.append(Card(value: value))
+        }
         deck.shuffle()
         for index in players.indices {
             for _ in 1...Self.handSize {
@@ -162,9 +176,7 @@ struct HiLoGame {
         }
     }
 
-    // MARK: - Nested types
-
-    struct Card: Identifiable {
+    struct Card: Identifiable, Codable {
         let value: Int
         fileprivate(set) var isFaceUp = true
 
@@ -183,10 +195,11 @@ struct HiLoGame {
         }
     }
 
-    struct Player {
+    struct Player: Codable {
         fileprivate(set) var name: String
         fileprivate(set) var hand: [Card] = []
-        private(set) var score = 0
+        fileprivate(set) var collectedCards: [Card] = []
+        fileprivate(set) var score = 0
 
         init(name: String) {
             self.name = name

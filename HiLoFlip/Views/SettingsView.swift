@@ -8,14 +8,18 @@
 import SwiftUI
 
 struct SettingsView: View {
-    @Bindable var game: HiLoFlipCardGame
+    @AppStorage("player1Name") private var player1Name = "Player 1"
+    @AppStorage("player2Name") private var player2Name = "Player 2"
+    @AppStorage("showsHints") private var showsHints = true
 
     var body: some View {
         Form {
             Section("Player Names") {
-                ForEach(game.playerNames.indices, id: \.self) { index in
-                    TextField("Player \(index + 1)", text: $game.playerNames[index])
-                }
+                TextField("Player 1", text: $player1Name)
+                TextField("Player 2", text: $player2Name)
+            }
+            Section("Gameplay") {
+                Toggle("Show play hints", isOn: $showsHints)
             }
         }
         .navigationTitle("Settings")
@@ -24,6 +28,6 @@ struct SettingsView: View {
 
 #Preview {
     NavigationStack {
-        SettingsView(game: HiLoFlipCardGame(playerNames: ["Player 1", "Player 2"]))
+        SettingsView()
     }
 }
