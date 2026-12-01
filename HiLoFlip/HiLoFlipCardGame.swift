@@ -7,11 +7,16 @@
 
 import SwiftUI
 
+@MainActor
 @Observable
 class HiLoFlipCardGame {
     private static let saveURL = URL.documentsDirectory.appending(path: "savedGame.json")
 
-    var leaderboard: LeaderboardService = LocalLeaderboardService()
+    var leaderboard: LeaderboardService = NetworkLeaderboardService()
+
+    private(set) var topScores: [LeaderboardEntry] = []
+    private(set) var leaderboardState: LoadState = .loading
+    private(set) var scoreUploadMessage = ""
 
     private var model: HiLoGame {
         didSet {
@@ -57,13 +62,9 @@ class HiLoFlipCardGame {
         set { model.playerNames = newValue }
     }
 
-    var topScores: [LeaderboardEntry] {
-        leaderboard.topEntries(limit: 10)
-    }
-
     var statusMessage: String {
         if let winner = model.winnerName {
-            return "\(winner) went out!\n\(scoreSummary)"
+            return "\(winner) went out!\n\(scoreSummary)\n\(scoreUploadMessage)"
         }
         if !model.hasPlayableCard {
             return "\(currentPlayer.name) can't play. Tap the deck."
@@ -104,7 +105,7 @@ class HiLoFlipCardGame {
         if model.canPlay(card) {
             model.play(card)
             if model.isRoundOver {
-                recordScores()
+                Task { await recordScores() }
             }
         }
     }
@@ -116,13 +117,31 @@ class HiLoFlipCardGame {
     }
 
     func resetGame() {
+        scoreUploadMessage = ""
         model.resetGame()
     }
 
-    private func recordScores() {
-        for player in model.players {
-            let entry = LeaderboardEntry(playerName: player.name, score: player.score, createdAt: Date().ISO8601Format())
-            leaderboard.record(entry)
+    func loadLeaderboard() async {
+        leaderboardState = .loading
+        do {
+            topScores = try await leaderboard.topEntries(limit: 10)
+            leaderboardState = .loaded
+        } catch {
+            leaderboardState = .failed("Couldn't load the leaderboard. Check your internet connection and try again.")
+        }
+    }
+
+    private func recordScores() async {
+        scoreUploadMessage = "Posting scores..."
+        do {
+            for player in model.players {
+                let entry = LeaderboardEntry(playerName: player.name, score: player.score,
+                                             createdAt: Date().ISO8601Format())
+                try await leaderboard.record(entry)
+            }
+            scoreUploadMessage = "Scores posted to the class leaderboard."
+        } catch {
+            scoreUploadMessage = "Couldn't post scores. Check your internet connection."
         }
     }
 }

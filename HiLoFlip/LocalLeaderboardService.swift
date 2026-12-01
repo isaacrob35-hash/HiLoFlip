@@ -10,13 +10,13 @@ import Foundation
 struct LocalLeaderboardService: LeaderboardService {
     private let fileURL = URL.documentsDirectory.appending(path: "leaderboard.json")
 
-    func record(_ entry: LeaderboardEntry) {
+    func record(_ entry: LeaderboardEntry) async throws {
         var entries = allEntries()
         entries.append(entry)
-        _ = try? JSONEncoder().encode(entries).write(to: fileURL)
+        try JSONEncoder().encode(entries).write(to: fileURL)
     }
 
-    func topEntries(limit: Int) -> [LeaderboardEntry] {
+    func topEntries(limit: Int) async throws -> [LeaderboardEntry] {
         let sorted = allEntries().sorted(by: { $0.score > $1.score })
         return Array(sorted.prefix(limit))
     }

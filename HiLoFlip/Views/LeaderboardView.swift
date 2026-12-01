@@ -11,19 +11,50 @@ struct LeaderboardView: View {
     let game: HiLoFlipCardGame
 
     var body: some View {
-        Group {
-            if game.topScores.isEmpty {
-                emptyState
-            } else {
-                scoreList
+        content
+            .navigationTitle("Leaderboard")
+            .toolbar {
+                Button("Refresh", systemImage: "arrow.clockwise") {
+                    Task { await game.loadLeaderboard() }
+                }
             }
+            .task { await game.loadLeaderboard() }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch game.leaderboardState {
+            case .loading: ProgressView("Loading scores...")
+            case .loaded: loadedContent
+            case .failed(let message): errorView(message)
         }
-        .navigationTitle("Leaderboard")
+    }
+
+    @ViewBuilder
+    private var loadedContent: some View {
+        if game.topScores.isEmpty {
+            emptyState
+        } else {
+            scoreList
+        }
     }
 
     private var emptyState: some View {
         ContentUnavailableView("No Scores Yet", systemImage: "trophy",
                                description: Text("Finish a round to get on the leaderboard."))
+    }
+
+    private func errorView(_ message: String) -> some View {
+        ContentUnavailableView {
+            Label("Can't Load Scores", systemImage: "wifi.slash")
+        } description: {
+            Text(message)
+        } actions: {
+            Button("Retry") {
+                Task { await game.loadLeaderboard() }
+            }
+            .buttonStyle(.borderedProminent)
+        }
     }
 
     private var scoreList: some View {

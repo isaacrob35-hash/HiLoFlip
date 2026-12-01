@@ -8,7 +8,7 @@
 import SwiftUI
 
 enum Route: Hashable {
-    case continueGame, newGame, leaderboard, settings, instructions
+    case continueGame, newGame, online, leaderboard, settings, instructions
 }
 
 struct HomeView: View {
@@ -25,18 +25,25 @@ struct HomeView: View {
     }
 
     private var menu: some View {
-        VStack(spacing: 24) {
+        VStack(spacing: 18) {
             Color.clear
                 .modifier(Cardify(isFaceUp: false))
-                .frame(width: 120, height: 186)
+                .frame(width: 100, height: 155)
+            menuLinks
+        }
+        .font(.title2)
+        .buttonStyle(.borderedProminent)
+    }
+
+    private var menuLinks: some View {
+        Group {
             NavigationLink("Continue Game", value: Route.continueGame)
             NavigationLink("New Game", value: Route.newGame)
+            NavigationLink("Play Online", value: Route.online)
             NavigationLink("Leaderboard", value: Route.leaderboard)
             NavigationLink("Settings", value: Route.settings)
             NavigationLink("Instructions", value: Route.instructions)
         }
-        .font(.title2)
-        .buttonStyle(.borderedProminent)
     }
 
     @ViewBuilder
@@ -44,6 +51,7 @@ struct HomeView: View {
         switch route {
             case .continueGame: GameView(game: game, isNewGame: false)
             case .newGame: GameView(game: game, isNewGame: true)
+            case .online: OnlineGameView()
             case .leaderboard: LeaderboardView(game: game)
             case .settings: SettingsView()
             case .instructions: InstructionsView()
